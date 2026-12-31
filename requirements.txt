@@ -1,0 +1,4 @@
+# relay / direct mode
+websockets>=13
+# BLE mode only (optional)
+bleak>=0.22

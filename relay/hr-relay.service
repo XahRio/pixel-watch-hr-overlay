@@ -1,0 +1,14 @@
+[Unit]
+Description=Heart-rate WebSocket relay (watch -> PC)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/hr-relay/relay.py
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

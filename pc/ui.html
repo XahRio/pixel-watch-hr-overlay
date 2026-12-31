@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live heart rate — Pixel Watch 3</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f43f5e' d='M12 21s-7.5-4.7-9.4-9A5.3 5.3 0 0 1 12 6.6 5.3 5.3 0 0 1 21.4 12c-1.9 4.3-9.4 9-9.4 9z'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#070a0f; --card:#0e141c; --card2:#111925;
+    --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+    --txt:#e8eef7; --muted:#8496ab; --accent:#38bdf8;
+    --good:#34d399; --warn:#fbbf24; --bad:#f87171;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%}
+  body{
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(56,189,248,.10), transparent 60%),
+      radial-gradient(700px 400px at 100% 0%, rgba(244,63,94,.08), transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+    padding:28px 22px 40px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .title{display:flex;align-items:center;gap:12px}
+  .title h1{font-size:17px;font-weight:600;letter-spacing:.2px}
+  .title .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .heart{width:26px;height:26px;flex:0 0 auto;color:#f43f5e;filter:drop-shadow(0 0 10px rgba(244,63,94,.45))}
+  .heart path{animation:pulse 1s ease-in-out infinite;transform-origin:50% 55%}
+  @keyframes pulse{0%,100%{transform:scale(1)}18%{transform:scale(1.12)}36%{transform:scale(1)}54%{transform:scale(1.07)}}
+
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+        background:rgba(255,255,255,.04);border:1px solid var(--line2);font-size:12.5px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+  .pill[data-s="connecte"] .dot{background:var(--good);box-shadow:0 0 0 3px rgba(52,211,153,.14);animation:blink 2s infinite}
+  .pill[data-s="connecte"]{color:#bff3e0;border-color:rgba(52,211,153,.28)}
+  .pill[data-s="recherche"] .dot,.pill[data-s="absent"] .dot,.pill[data-s="silence"] .dot,.pill[data-s="reconnexion"] .dot,.pill[data-s="demarrage"] .dot{background:var(--warn)}
+  .pill[data-s="erreur"] .dot{background:var(--bad)}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:16px}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+        border-radius:18px;padding:20px;position:relative;overflow:hidden}
+  .card:before{content:"";position:absolute;inset:0 0 auto 0;height:1px;
+        background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent)}
+
+  /* --- jauge --- */
+  .gaugebox{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 2px}
+  .gauge{position:relative;width:280px;height:280px}
+  .gauge svg{width:100%;height:100%;transform:rotate(135deg)}
+  .gauge .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+  .bpm{font-size:76px;font-weight:650;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums;transition:color .4s}
+  .unit{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-top:6px}
+  .zone{margin-top:10px;font-size:12.5px;font-weight:600;letter-spacing:.6px;text-transform:uppercase}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat .k{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+  .stat .v{font-size:22px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:12px;color:var(--muted);font-weight:500;margin-left:5px}
+
+  .cardhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .cardhead h2{font-size:13px;font-weight:600;letter-spacing:.4px;color:#c9d7e6}
+  .cardhead span{font-size:11.5px;color:var(--muted)}
+
+  .chartcard{padding:18px 18px 12px}
+  #chart{width:100%;height:230px;display:block;cursor:crosshair}
+
+  footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+         font-size:12px;color:var(--muted)}
+  .buttons{display:flex;gap:8px}
+  button,a.btn{
+    font:inherit;font-size:12.5px;color:var(--txt);background:rgba(255,255,255,.05);
+    border:1px solid var(--line2);border-radius:10px;padding:8px 13px;cursor:pointer;
+    text-decoration:none;transition:background .15s,border-color .15s;display:inline-flex;align-items:center;gap:7px
+  }
+  button:hover,a.btn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22)}
+  button:active{transform:translateY(1px)}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5}
+  .hidden{display:none}
+  .card.warn{border-color:rgba(251,191,36,.35);background:linear-gradient(180deg,rgba(251,191,36,.09),var(--card))}
+  .warnbox{display:none;margin-top:4px;font-size:12.5px;line-height:1.55;color:#ffe6a3}
+  .card.warn .warnbox{display:block}
+  .warnbox b{color:#fff3cf}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <svg class="heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 21s-7.5-4.7-9.4-9A5.3 5.3 0 0 1 12 6.6 5.3 5.3 0 0 1 21.4 12c-1.9 4.3-9.4 9-9.4 9z"/>
+      </svg>
+      <div>
+        <h1>Live heart rate</h1>
+        <div class="sub" id="device">Waiting for the watch…</div>
+      </div>
+    </div>
+    <div class="pill" data-s="demarrage" id="pill"><span class="dot"></span><span id="statusTxt">Connecting…</span></div>
+  </header>
+
+  <div class="grid">
+    <section class="card" id="mainCard">
+      <div class="gaugebox">
+        <div class="gauge">
+          <svg viewBox="0 0 280 280">
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#38bdf8"/><stop offset="45%" stop-color="#34d399"/>
+                <stop offset="75%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#f43f5e"/>
+              </linearGradient>
+            </defs>
+            <circle cx="140" cy="140" r="118" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="16"
+                    stroke-linecap="round" stroke-dasharray="556 741"/>
+            <circle id="arc" cx="140" cy="140" r="118" fill="none" stroke="url(#g)" stroke-width="16"
+                    stroke-linecap="round" stroke-dasharray="0 741" opacity="0"/>
+          </svg>
+          <div class="val">
+            <div class="bpm" id="bpm">--</div>
+            <div class="unit">bpm</div>
+            <div class="zone" id="zone" style="color:var(--muted)">no reading</div>
+          </div>
+        </div>
+        <div class="warnbox" id="warn"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="cardhead"><h2>Session</h2><span id="since">—</span></div>
+      <div class="stats">
+        <div class="stat"><div class="k">Minimum</div><div class="v" id="sMin">—<small>bpm</small></div></div>
+        <div class="stat"><div class="k">Average</div><div class="v" id="sAvg">—<small>bpm</small></div></div>
+        <div class="stat"><div class="k">Max</div><div class="v" id="sMax">—<small>bpm</small></div></div>
+        <div class="stat"><div class="k">Readings</div><div class="v" id="sCount">0</div></div>
+        <div class="stat"><div class="k">RR interval</div><div class="v" id="sRR">—<small>ms</small></div></div>
+        <div class="stat"><div class="k">Sensor</div><div class="v" id="sContact" style="font-size:16px">—</div></div>
+      </div>
+      <p class="hint" style="margin-top:14px">Watch side: start the stream in <b>HeartSoos</b> (relay / direct mode) or enable <b>quick settings › Connected fitness › Connect</b> (BLE mode).</p>
+    </section>
+  </div>
+
+  <section class="card chartcard">
+    <div class="cardhead"><h2>Last 10 minutes</h2><span id="chartInfo">—</span></div>
+    <canvas id="chart"></canvas>
+  </section>
+
+  <footer>
+    <div id="footNote">CSV file saved automatically in <code>sessions/</code>.</div>
+    <div class="buttons">
+      <button id="btnReconnect" title="Restart the scan / reconnect">Reconnect</button>
+      <a class="btn" href="/api/session.csv" download>Export CSV</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const bpmEl = $('bpm'), zoneEl = $('zone'), arc = $('arc'), pill = $('pill'), statusTxt = $('statusTxt');
+  const deviceEl = $('device'), warnEl = $('warn'), mainCard = $('mainCard');
+  const sMin = $('sMin'), sAvg = $('sAvg'), sMax = $('sMax'), sCount = $('sCount'),
+        sRR = $('sRR'), sContact = $('sContact'), since = $('since'), chartInfo = $('chartInfo');
+
+  const MAXV = 200, MINV = 40, ARC = 741;   // 2*pi*118
+  let samples = [];          // {t, bpm, rr, contact}
+  let lastBpm = null;
+  let stale = false;
+
+  const ZONES = [
+    {max: 59,  label: 'Rest',       color: '#38bdf8'},
+    {max: 99,  label: 'Easy',       color: '#34d399'},
+    {max: 139, label: 'Active',     color: '#fbbf24'},
+    {max: 169, label: 'Hard',       color: '#fb923c'},
+    {max: 999, label: 'Max',        color: '#f43f5e'},
+  ];
+  const zoneOf = b => ZONES.find(z => b <= z.max) || ZONES[ZONES.length - 1];
+
+  function setStatus(s, detail) {
+    pill.dataset.s = s || 'demarrage';
+    statusTxt.textContent = ({
+      connecte: 'Connected', recherche: 'Searching…', absent: 'Watch not found',
+      silence: 'No readings', erreur: 'Error', reconnexion: 'Reconnecting…',
+      demarrage: 'Connecting…'
+    })[s] || s;
+    const bad = (s === 'absent' || s === 'erreur' || s === 'silence');
+    mainCard.classList.toggle('warn', bad);
+    warnEl.innerHTML = bad && detail ? detail : '';
+    if (detail) pill.title = detail;
+  }
+
+  function renderValue() {
+    const b = stale ? null : lastBpm;
+    if (!b) {
+      bpmEl.textContent = '--';
+      bpmEl.style.color = '#64748b';
+      zoneEl.textContent = 'no reading';
+      zoneEl.style.color = 'var(--muted)';
+      arc.setAttribute('stroke-dasharray', '0 ' + ARC);
+      arc.setAttribute('opacity', '0');
+      return;
+    }
+    const z = zoneOf(b);
+    bpmEl.textContent = b;
+    bpmEl.style.color = z.color;
+    zoneEl.textContent = z.label;
+    zoneEl.style.color = z.color;
+    const p = Math.min(1, Math.max(0, (b - MINV) / (MAXV - MINV)));
+    arc.setAttribute('opacity', '1');
+    arc.setAttribute('stroke-dasharray', (p * 556).toFixed(1) + ' ' + ARC);
+    arc.style.filter = 'drop-shadow(0 0 12px ' + z.color + '55)';
+    document.querySelector('.heart path').style.animationDuration = Math.max(0.32, 60 / b).toFixed(2) + 's';
+  }
+
+  function renderStats() {
+    if (!samples.length) { sMin.innerHTML = sMax.innerHTML = sAvg.innerHTML = '—<small>bpm</small>'; sCount.textContent = '0'; sRR.innerHTML = '—<small>ms</small>'; sContact.textContent = '—'; return; }
+    const vals = samples.map(s => s.bpm);
+    const mn = Math.min(...vals), mx = Math.max(...vals);
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    sMin.innerHTML = mn + '<small>bpm</small>';
+    sMax.innerHTML = mx + '<small>bpm</small>';
+    sAvg.innerHTML = Math.round(avg) + '<small>bpm</small>';
+    sCount.textContent = vals.length.toLocaleString('en-US');
+    const rrs = samples.slice(-60).flatMap(s => s.rr || []);
+    sRR.innerHTML = rrs.length ? Math.round(rrs.reduce((a, b) => a + b, 0) / rrs.length) + '<small>ms</small>' : '—<small>ms</small>';
+    const last = samples[samples.length - 1];
+    sContact.textContent = last.contact ? 'Contact OK' : 'No contact';
+    sContact.style.color = last.contact ? 'var(--good)' : 'var(--muted)';
+    sContact.style.fontSize = '15px';
+    const secs = Math.round((Date.now() / 1000) - samples[0].t);
+    since.textContent = secs < 60 ? secs + ' s' : Math.floor(secs / 60) + ' min';
+  }
+
+  // --- graphique -----------------------------------------------------------
+  const cv = $('chart'), ctx = cv.getContext('2d');
+  let hoverX = null;
+
+  function drawChart() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const now = Date.now() / 1000, span = 600;
+    const t0 = now - span;
+    const pts = samples.filter(s => s.t >= t0);
+    const padL = 34, padR = 10, padT = 12, padB = 22;
+    const iw = w - padL - padR, ih = h - padT - padB;
+
+    let lo = 55, hi = 145;
+    if (pts.length) {
+      const vals = pts.map(p => p.bpm);
+      lo = Math.min(...vals) - 8; hi = Math.max(...vals) + 8;
+      if (hi - lo < 30) { const m = (hi + lo) / 2; lo = m - 15; hi = m + 15; }
+      lo = Math.max(30, Math.floor(lo / 10) * 10); hi = Math.ceil(hi / 10) * 10;
+    }
+    const X = t => padL + ((t - t0) / span) * iw;
+    const Y = v => padT + ih - ((v - lo) / (hi - lo)) * ih;
+
+    // grille + labels Y
+    ctx.font = '10px "Segoe UI",system-ui,sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const step = (hi - lo) > 80 ? 40 : (hi - lo) > 40 ? 20 : 10;
+    for (let v = lo; v <= hi; v += step) {
+      const y = Y(v);
+      ctx.strokeStyle = 'rgba(255,255,255,.055)';
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillStyle = 'rgba(139,155,176,.75)';
+      ctx.fillText(v, padL - 8, y);
+    }
+    // labels X
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let m = 0; m <= 10; m += 2) {
+      const t = t0 + (span * m / 10);
+      ctx.fillText(m === 10 ? 'now' : '-' + (10 - m) + ' min', X(t), h - padB + 6);
+    }
+
+    if (pts.length < 2) {
+      chartInfo.textContent = pts.length ? '1 reading' : 'waiting';
+      ctx.fillStyle = 'rgba(132,150,171,.5)';
+      ctx.font = '12.5px "Segoe UI",system-ui,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('Waiting for readings', padL + iw / 2, padT + ih / 2);
+      return;
+    }
+    chartInfo.textContent = pts.length + ' readings';
+
+    // aire
+    const grad = ctx.createLinearGradient(0, padT, 0, padT + ih);
+    grad.addColorStop(0, 'rgba(244,63,94,.30)');
+    grad.addColorStop(1, 'rgba(244,63,94,0)');
+    ctx.beginPath();
+    ctx.moveTo(X(pts[0].t), padT + ih);
+    pts.forEach(p => ctx.lineTo(X(p.t), Y(p.bpm)));
+    ctx.lineTo(X(pts[pts.length - 1].t), padT + ih);
+    ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+
+    // courbe
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(X(p.t), Y(p.bpm)) : ctx.moveTo(X(p.t), Y(p.bpm)));
+    ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(251,113,133,.45)'; ctx.shadowBlur = 8;
+    ctx.stroke(); ctx.shadowBlur = 0;
+
+    // dernier point
+    const last = pts[pts.length - 1];
+    const lx = X(last.t), ly = Y(last.bpm);
+    ctx.beginPath(); ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = zoneOf(last.bpm).color; ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, ly, 9, 0, Math.PI * 2);
+    ctx.fillStyle = zoneOf(last.bpm).color + '26'; ctx.fill();
+
+    // curseur
+    if (hoverX !== null && hoverX > padL && hoverX < w - padR) {
+      const tHover = t0 + ((hoverX - padL) / iw) * span;
+      let best = null, dmin = 1e9;
+      pts.forEach(p => { const d = Math.abs(p.t - tHover); if (d < dmin) { dmin = d; best = p; } });
+      if (best) {
+        ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(X(best.t), padT); ctx.lineTo(X(best.t), padT + ih); ctx.stroke();
+        ctx.setLineDash([]);
+        const label = best.bpm + ' bpm';
+        ctx.font = '600 11px "Segoe UI",system-ui,sans-serif';
+        const tw = ctx.measureText(label).width + 16;
+        let bx = X(best.t) - tw / 2, by = Y(best.bpm) - 30;
+        bx = Math.max(padL, Math.min(w - padR - tw, bx));
+        by = Math.max(2, by);
+        ctx.fillStyle = 'rgba(15,21,29,.95)'; ctx.strokeStyle = 'rgba(255,255,255,.16)';
+        ctx.beginPath(); ctx.roundRect(bx, by, tw, 20, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx + tw / 2, by + 10);
+      }
+    }
+  }
+
+  cv.addEventListener('mousemove', e => {
+    const r = cv.getBoundingClientRect();
+    hoverX = e.clientX - r.left; drawChart();
+  });
+  cv.addEventListener('mouseleave', () => { hoverX = null; drawChart(); });
+  new ResizeObserver(drawChart).observe(cv);
+
+  function addSample(s) {
+    samples.push(s);
+    if (samples.length > 20000) samples.splice(0, samples.length - 20000);
+    lastBpm = s.bpm;
+    stale = false;
+    renderValue(); renderStats(); drawChart();
+  }
+
+  // --- flux -----------------------------------------------------------------
+  function connect() {
+    const src = new EventSource('/events');
+    src.onmessage = ev => {
+      const d = JSON.parse(ev.data);
+      if (d.type === 'hello') {
+        samples = d.samples || [];
+        if (samples.length) lastBpm = samples[samples.length - 1].bpm;
+        setStatus(d.status, d.detail);
+        if (d.device) deviceEl.textContent = d.device + (d.address ? ' · ' + d.address : '');
+        renderValue(); renderStats(); drawChart();
+      } else if (d.type === 'sample') {
+        addSample({ t: d.t, bpm: d.bpm, rr: d.rr || [], contact: d.contact });
+      } else if (d.type === 'status') {
+        setStatus(d.status, d.detail);
+      } else if (d.type === 'device') {
+        deviceEl.textContent = d.name + (d.address ? ' · ' + d.address : '');
+      }
+    };
+    src.onerror = () => { if (src.readyState === 2) setTimeout(connect, 1500); };
+  }
+
+  $('btnReconnect').addEventListener('click', async () => {
+    await fetch('/api/reconnect', { method: 'POST' });
+  });
+
+  connect();
+  setInterval(() => {
+    const last = samples[samples.length - 1];
+    const st = !!last && (Date.now() / 1000 - last.t) > 12;
+    if (st !== stale) { stale = st; renderValue(); }
+    renderStats(); drawChart();
+  }, 1000);
+  drawChart();
+})();
+</script>
+</body>
+</html>
