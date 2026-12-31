@@ -331,7 +331,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Overlay BPM")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--pos", default=None, help="position X,Y")
-    ap.add_argument("--no-server", action="store_true", help="ne pas demarrer le serveur")
+    ap.add_argument("--no-server", action="store_true", help="do not start the server")
     args = ap.parse_args()
 
     # one instance at a time

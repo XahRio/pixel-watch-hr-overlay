@@ -7,6 +7,8 @@ Live heart rate from a **Google Pixel Watch 3** (Wear OS) on your PC:
 
 No account, no cloud service, no OBS plugin. Everything stays on your machines.
 
+![BPM overlay](docs/overlay.png)
+
 ```
 ┌──────────────┐   Wi-Fi    ┌───────────────────┐   WebSocket   ┌────────────────────┐
 │ Pixel Watch  │ ─────────► │ relay (any host)  │ ◄──────────── │ PC: relay_client.py │
@@ -149,6 +151,8 @@ for chest straps and because the HTTP server and the Hub live there.
 
 Open <http://127.0.0.1:8787/>: live gauge, session min/avg/max, 10-minute
 chart, zone colours. Each run writes a CSV in `pc/sessions/`.
+
+![Dashboard](docs/dashboard.png)
 
 Endpoints: `/api/snapshot` (JSON state), `/api/session.csv`, `/events`
 (Server-Sent Events stream), `POST /api/reconnect`.
